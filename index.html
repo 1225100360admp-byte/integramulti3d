@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IntegraMulti 3D</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.2/math.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/nerdamer/1.1.13/nerdamer.core.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/nerdamer/1.1.13/Algebra.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/nerdamer/1.1.13/Calculus.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<style>
+/* Los colores son variables CSS en :root; el tema oscuro las redefine
+   según prefers-color-scheme (o data-theme). */
+:root{--bg:#EDF1F5;--panel:#FFFFFF;--ink:#14213D;--mute:#56627a;--line:#CBD5E1;--acc:#0B7A75;--acc2:#B86E0C;--grid:#dfe5ec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1724;--panel:#17233A;--ink:#E6ECF5;--mute:#9AA8C0;--line:#2B3B58;--acc:#4FD1C5;--acc2:#F0B35A;--grid:#26354f}}
+:root[data-theme="dark"]{--bg:#0F1724;--panel:#17233A;--ink:#E6ECF5;--mute:#9AA8C0;--line:#2B3B58;--acc:#4FD1C5;--acc2:#F0B35A;--grid:#26354f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+header{padding:22px 24px 10px}
+h1{font:700 30px/1.15 "Source Serif 4",Georgia,serif;margin:0}
+.sub{color:var(--mute);margin-top:4px;font-size:16px}
+.brand{font-size:13px;color:var(--acc);font-weight:600;margin-bottom:4px}
+main{display:grid;grid-template-columns:290px minmax(0,1fr) 330px;gap:14px;padding:10px 24px 24px}
+@media(max-width:1100px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+h2{font:700 18px "Source Serif 4",Georgia,serif;margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
+input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:14px "IBM Plex Sans",monospace}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{cursor:pointer;border:0;border-radius:6px;padding:10px 14px;font:600 14px "IBM Plex Sans",sans-serif}
+.go{background:var(--acc);color:var(--panel);width:100%;margin-top:14px}
+.sec{background:transparent;border:1px solid var(--line);color:var(--ink);margin-top:8px;width:100%}
+#err{color:#c0392b;font-size:13px;margin-top:8px;min-height:18px}
+.plots{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+@media(max-width:700px){.plots{grid-template-columns:1fr}}
+.pl{height:420px;min-width:0}
+.res{font:700 26px "Source Serif 4",Georgia,serif;color:var(--acc2);margin:6px 0}
+.steps div{padding:8px 0;border-top:1px solid var(--line)}
+.steps code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:13px;word-break:break-word}
+.theory p{margin:0 0 10px;font-size:14px}
+.theory h3{font:700 15px "Source Serif 4",Georgia,serif;margin:16px 0 6px;color:var(--acc)}
+.theory .f{background:var(--bg);border-left:3px solid var(--acc);padding:8px 10px;font-family:"Source Serif 4",Georgia,serif;font-size:15px;margin:8px 0}
+.stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media print{.in,button{display:none}main{display:block}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">IntegraMulti 3D</div>
+  <h1 id="T">Integral doble sobre región tipo I</h1>
+  <div class="sub" id="S">Volumen bajo la superficie z = f(x, y)</div>
+</header>
+<main>
+<section class="in">
+  <h2>Datos del problema</h2>
+  <label for="mode">Tipo de integral</label>
+  <select id="mode">
+    <option value="I">Doble, región tipo I (dy dx)</option>
+    <option value="II">Doble, región tipo II (dx dy)</option>
+    <option value="P">Doble, coordenadas polares</option>
+    <option value="T">Triple, cartesianas (dz dy dx)</option>
+    <option value="C">Triple, cilíndricas (dz dr dθ)</option>
+    <option value="S">Triple, esféricas (dρ dφ dθ)</option>
+  </select>
+  <label for="f" id="Lf">f(x, y)</label><input id="f" value="x^2+y^2">
+  <label id="Lo">x entre</label>
+  <div class="row"><input id="a" value="0" aria-label="límite inferior exterior"><input id="b" value="1" aria-label="límite superior exterior"></div>
+  <label id="Li">y entre</label>
+  <div class="row"><input id="lo" value="0" aria-label="límite inferior intermedio"><input id="hi" value="x" aria-label="límite superior intermedio"></div>
+  <div id="zbox" hidden>
+    <label id="Lz">z entre</label>
+    <div class="row"><input id="zlo" value="0" aria-label="z inferior"><input id="zhi" value="x+y" aria-label="z superior"></div>
+  </div>
+  <button class="go" id="run">Calcular y graficar</button>
+  <label for="ex">Ejemplos</label>
+  <select id="ex"></select>
+  <button class="sec" id="pr">Exportar a PDF (imprimir)</button>
+  <div id="err" role="alert"></div>
+  <p style="font-size:12px;color:var(--mute)">Funciones: sin, cos, exp, sqrt, log, pi. Potencias con ^. En polares usa theta.</p>
+</section>
+
+<div class="stack">
+  <section>
+    <h2>Gráficas</h2>
+    <div class="plots"><div id="p3" class="pl"></div><div id="p2" class="pl"></div></div>
+  </section>
+  <section class="steps">
+    <h2>Solución paso a paso</h2>
+    <div class="res" id="res">—</div>
+    <div id="steps"></div>
+  </section>
+  <section class="steps">
+    <h2>Aplicaciones</h2>
+    <label for="dens">Densidad (σ(x,y) en dobles, ρ(x,y,z) en triples)</label>
+    <input id="dens" value="1">
+    <button class="sec" id="ap">Recalcular con esta densidad</button>
+    <div id="apps"></div>
+    <p style="font-size:12px;color:var(--mute)">En las integrales dobles se toma la región D como lámina plana; en las triples, el sólido E. El centro de masa se marca en rojo en las gráficas.</p>
+  </section>
+</div>
+
+<section class="theory">
+  <h2>Concepto y teoría</h2>
+  <div id="th"></div>
+</section>
+</main>
+
+<script>
+/* =====================================================================
+   IntegraMulti 3D: integrales dobles y triples con gráficas y solución.
+   ---------------------------------------------------------------------
+   Estructura del código:
+   1. MODES y EX     Configuración de cada tipo de integral y ejemplos.
+   2. gl, compute    Cálculo numérico (cuadratura de Gauss-Legendre).
+   3. nice           Reconoce fracciones y múltiplos de π en el resultado.
+   4. surfaces, surfS, draw   Gráficas 3D y 2D con Plotly.
+   5. steps          Solución simbólica paso a paso con Nerdamer.
+   6. apps           Masa, centro de masa y momentos de inercia.
+   7. theory, COMMON, GEN, EXT   Panel de teoría.
+   8. setMode, run   Interfaz: conecta los botones con todo lo anterior.
+   Librerías: math.js (leer expresiones), Nerdamer (integrar simbólicamente)
+   y Plotly (gráficas).
+   Convención de variables por modo: ov = exterior, iv = intermedia,
+   zv = interior (solo triples). Los límites de cada nivel pueden depender
+   de las variables de los niveles exteriores.
+   ===================================================================== */
+// Atajo para obtener un elemento por su id.
+const $=id=>document.getElementById(id);
+/* Configuración por modo: t = título, ov/iv/zv = variables exterior,
+   intermedia e interior, lf/lo/li/lz = etiquetas de los campos. */
+const MODES={
+ I:{t:"Integral doble sobre región tipo I",ov:"x",iv:"y",lf:"f(x, y)",lo:"x entre",li:"y entre"},
+ II:{t:"Integral doble sobre región tipo II",ov:"y",iv:"x",lf:"f(x, y)",lo:"y entre",li:"x entre"},
+ P:{t:"Integral doble en coordenadas polares",ov:"theta",iv:"r",lf:"f(x, y)",lo:"theta entre",li:"r entre"},
+ T:{t:"Integral triple en coordenadas cartesianas",ov:"x",iv:"y",zv:"z",lz:"z entre",lf:"f(x, y, z)",lo:"x entre",li:"y entre"},
+ C:{t:"Integral triple en coordenadas cilíndricas",ov:"theta",iv:"r",zv:"z",lz:"z entre",lf:"f(x, y, z)",lo:"theta entre",li:"r entre"},
+ S:{t:"Integral triple en coordenadas esféricas",ov:"theta",iv:"phi",zv:"rho",lz:"rho entre",lf:"f(x, y, z)",lo:"theta entre",li:"phi entre"}
+};
+/* Ejemplos precargados: [nombre, modo, f, límite exterior (a, b),
+   límites intermedios (lo, hi), y en triples límites interiores (zlo, zhi)]. */
+const EX=[
+ ["Volumen bajo x²+y² (triángulo)","I","x^2+y^2","0","1","0","x"],
+ ["Paraboloide sobre disco (polares)","P","4-x^2-y^2","0","2*pi","0","2"],
+ ["Semiesfera de radio 1 (polares)","P","sqrt(1-x^2-y^2)","0","2*pi","0","1"],
+ ["Tipo II: x·sen(y), x entre 0 y y","II","x*sin(y)","0","pi","0","y"],
+ ["Volumen de un tetraedro (triple)","T","1","0","1","0","1-x","0","1-x-y"],
+ ["Masa con densidad x+y+z (triple)","T","x+y+z","0","1","0","1-x","0","1-x-y"],
+ ["Volumen de un cilindro (cilíndricas)","C","1","0","2*pi","0","2","0","3"],
+ ["Volumen de un cono (cilíndricas)","C","1","0","2*pi","0","2","r","2"],
+ ["Volumen de una esfera (esféricas)","S","1","0","2*pi","0","pi","0","1"],
+ ["Esfera con f = x²+y²+z² (esféricas)","S","x^2+y^2+z^2","0","2*pi","0","pi","0","1"]
+];
+EX.forEach((e,i)=>{const o=document.createElement("option");o.value=i;o.textContent=e[0];$("ex").appendChild(o)});
+
+/* Gauss-Legendre de n puntos en [-1,1]: devuelve nodos x y pesos w
+   (se hallan con el método de Newton sobre los polinomios de Legendre).
+   G2 (40 puntos) se usa en dobles y G3 (22) en triples. */
+function gl(n){const x=[],w=[];for(let i=0;i<n;i++){let z=Math.cos(Math.PI*(i+.75)/(n+.5)),pp;
+ for(let k=0;k<100;k++){let p1=1,p2=0;for(let j=0;j<n;j++){const p3=p2;p2=p1;p1=((2*j+1)*z*p2-j*p3)/(j+1)}
+ pp=n*(z*p1-p2)/(z*z-1);const z1=z;z=z1-p1/pp;if(Math.abs(z-z1)<1e-14)break}
+ x.push(z);w.push(2/((1-z*z)*pp*pp))}return{x,w}}
+const G2=gl(40),G3=gl(22);
+// Convierte un texto como "x^2+y^2" en una expresión evaluable.
+const cp=s=>math.compile(s);
+// Evalúa la expresión c con las variables de sc; falla si no da un real.
+const ev=(c,sc)=>{const v=c.evaluate(sc);if(typeof v!=="number"||!isFinite(v))throw new Error("La expresión no da un número real en algún punto");return v};
+// Lleva un nodo t de [-1,1] al intervalo [a,b].
+const mid=(a,b,t)=>(b-a)/2*t+(b+a)/2;
+
+// true si el modo es una integral triple (T, C o S).
+const TR=m=>"TCS".includes(m);
+// Jacobiano: 1 (cartesianas), r (cilíndricas) o ρ² sen φ (esféricas).
+const jac=(m,s)=>m==="C"?s.r:m==="S"?s.rho*s.rho*Math.sin(s.phi):1;
+/* Convierte las variables del modo (r, θ, φ, ρ) a x, y, z dentro de sc
+   para poder evaluar f(x, y, z). */
+function xy(m,sc){
+ if(m==="P"||m==="C"){sc.x=sc.r*Math.cos(sc.theta);sc.y=sc.r*Math.sin(sc.theta)}
+ else if(m==="S"){sc.x=sc.rho*Math.sin(sc.phi)*Math.cos(sc.theta);sc.y=sc.rho*Math.sin(sc.phi)*Math.sin(sc.theta);sc.z=sc.rho*Math.cos(sc.phi)}
+}
+/* Calcula la integral numéricamente. C trae las expresiones compiladas
+   (f, a, b, lo, hi y, en triples, zlo, zhi). Integra por niveles:
+   exterior -> intermedio -> interior, multiplicando por el Jacobiano. */
+function compute(m,C){
+ const s={pi:Math.PI},g=TR(m)?G3:G2,M=MODES[m];let tot=0;
+ const a=ev(C.a,s),b=ev(C.b,s);
+ for(let i=0;i<g.x.length;i++){const o=mid(a,b,g.x[i]);s[M.ov]=o;
+  const lo=ev(C.lo,s),hi=ev(C.hi,s);let sum=0;
+  for(let j=0;j<g.x.length;j++){const q=mid(lo,hi,g.x[j]);s[M.iv]=q;xy(m,s);
+   if(TR(m)){const z0=ev(C.zlo,s),z1=ev(C.zhi,s);let sz=0;
+    for(let k=0;k<g.x.length;k++){s[M.zv]=mid(z0,z1,g.x[k]);if(m==="S")xy(m,s);sz+=g.w[k]*ev(C.f,s)*jac(m,s)}
+    sum+=g.w[j]*sz*(z1-z0)/2}
+   else sum+=g.w[j]*ev(C.f,s)*(m==="P"?q:1)}
+  tot+=g.w[i]*sum*(hi-lo)/2}
+ return tot*(b-a)/2}
+
+/* Intenta expresar v como fracción p/q o como múltiplo de π
+   (denominador hasta 720). Devuelve null si no encuentra coincidencia. */
+function nice(v){
+ for(const [k,lab] of [[1,""],[Math.PI," π"]]){const u=v/k;
+  for(let q=1;q<=720;q++){const p=Math.round(u*q);if(p!==0&&Math.abs(u-p/q)<1e-9){
+   const sg=p<0?"-":"";const ap=Math.abs(p);
+   if(k===1)return q===1?`${sg}${ap}`:`${sg}${ap}/${q}`;
+   return `${sg}${ap===1?"":ap}π${q===1?"":"/"+q}`.replace("-π","-π")}}}
+ return null}
+
+/* Malla de la superficie para los modos I, II, P, T y C. Recorre la región
+   con parámetros u, v en [0,1] y devuelve X, Y, Z (z = f, o z inferior en
+   triples), Z2 (z superior) y poly (frontera de la región en el plano). */
+function surfaces(m,C,N=36,Mv=26){
+ const s={pi:Math.PI},M=MODES[m];const a=ev(C.a,s),b=ev(C.b,s);
+ const X=[],Y=[],Z=[],Z2=[],bd={u0:[],u1:[],v0:[],v1:[]};
+ for(let j=0;j<=Mv;j++){const rx=[],ry=[],rz=[],rz2=[];
+  for(let i=0;i<=N;i++){const u=i/N,v=j/Mv;const o=a+(b-a)*u;s[M.ov]=o;const lo=ev(C.lo,s),hi=ev(C.hi,s);s[M.iv]=lo+(hi-lo)*v;
+   if(m==="I"){s.x=o}else if(m==="II"){s.y=o}else xy(m,s);
+   rx.push(s.x);ry.push(s.y);
+   if(TR(m)){rz.push(ev(C.zlo,s));rz2.push(ev(C.zhi,s))}else{rz.push(ev(C.f,s));rz2.push(0)}}
+  X.push(rx);Y.push(ry);Z.push(rz);Z2.push(rz2)}
+ const edge=(f)=>f.map(([i,j])=>[X[j][i],Y[j][i]]);
+ const rng=n=>[...Array(n+1).keys()];
+ const poly=[...rng(N).map(i=>[i,0]),...rng(Mv).map(j=>[N,j]),...rng(N).reverse().map(i=>[i,Mv]),...rng(Mv).reverse().map(j=>[0,j])];
+ return{X,Y,Z,Z2,poly:edge(poly)}}
+
+/* Dibuja la gráfica 3D (#p3) y la región en 2D (#p2) con Plotly. */
+function draw(m,C){
+ const S=m==="S"?surfS(C):surfaces(m,C),css=getComputedStyle(document.documentElement);
+ const ink=css.getPropertyValue("--ink").trim(),grid=css.getPropertyValue("--grid").trim(),acc=css.getPropertyValue("--acc").trim(),acc2=css.getPropertyValue("--acc2").trim();
+ const ax=t=>({title:t,color:ink,gridcolor:grid,backgroundcolor:"rgba(0,0,0,0)",zerolinecolor:grid});
+ const lay={paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:{color:ink,size:12},margin:{l:0,r:0,t:24,b:0},showlegend:false};
+ let tr3;
+ if(TR(m)){tr3=[
+  {type:"surface",x:S.X,y:S.Y,z:S.Z,showscale:false,opacity:.8,colorscale:[[0,acc],[1,acc]]},
+  {type:"surface",x:S.X2||S.X,y:S.Y2||S.Y,z:S.Z2,showscale:false,opacity:.8,colorscale:[[0,acc2],[1,acc2]]}]}
+ else{tr3=[
+  {type:"surface",x:S.X,y:S.Y,z:S.Z,colorscale:"Viridis",showscale:false,opacity:.92},
+  {type:"surface",x:S.X,y:S.Y,z:S.Z2,showscale:false,opacity:.35,colorscale:[[0,acc2],[1,acc2]]}]}
+ Plotly.newPlot("p3",tr3,{...lay,title:{text:TR(m)?"Sólido entre z inferior (verde) y z superior (ámbar)":"Superficie z = f(x, y) sobre la región D",font:{size:13}},scene:{xaxis:ax("x"),yaxis:ax("y"),zaxis:ax("z"),aspectmode:"cube"}},{responsive:true,displaylogo:false});
+ Plotly.newPlot("p2",[{type:"scatter",mode:"lines",x:S.poly.map(p=>p[0]),y:S.poly.map(p=>p[1]),fill:"toself",fillcolor:"rgba(11,122,117,.25)",line:{color:acc,width:2}}],
+  {...lay,margin:{l:40,r:10,t:30,b:36},title:{text:m==="S"?"Dominio de (θ, φ)":TR(m)?"Proyección en el plano xy":"Región D en el plano xy",font:{size:13}},xaxis:{title:"x",color:ink,gridcolor:grid,zerolinecolor:ink},yaxis:{title:"y",color:ink,gridcolor:grid,zerolinecolor:ink,scaleanchor:"x"}},{responsive:true,displaylogo:false});
+}
+
+/* Muestra la teoría: fórmula del modo, cómo resolverla, propiedades
+   generales y aplicaciones. */
+function theory(m){
+ const base={
+ I:`<p>Una región <b>tipo I</b> está entre dos funciones de x: <i>D = {(x,y) : a ≤ x ≤ b, g₁(x) ≤ y ≤ g₂(x)}</i>.</p><div class="f">∬<sub>D</sub> f(x,y) dA = ∫<sub>a</sub><sup>b</sup> ∫<sub>g₁(x)</sub><sup>g₂(x)</sup> f(x,y) dy dx</div><p>Si f ≥ 0, la integral es el <b>volumen</b> del sólido bajo z = f(x,y) y sobre D. Con f = 1 se obtiene el <b>área</b> de D.</p><p><b>Teorema de Fubini:</b> si f es continua en D, la integral doble se calcula como integral iterada. En un rectángulo el orden no importa; en regiones generales hay que ajustar los límites al cambiar el orden.</p>`,
+ II:`<p>Una región <b>tipo II</b> está entre dos funciones de y: <i>D = {(x,y) : c ≤ y ≤ d, h₁(y) ≤ x ≤ h₂(y)}</i>.</p><div class="f">∬<sub>D</sub> f(x,y) dA = ∫<sub>c</sub><sup>d</sup> ∫<sub>h₁(y)</sub><sup>h₂(y)</sup> f(x,y) dx dy</div><p>Cambiar el orden de integración puede convertir una integral imposible en una sencilla. Se dibuja la región D y se describe de nuevo con el otro tipo.</p>`,
+ P:`<p>Para regiones circulares o con simetría radial conviene usar x = r cos θ, y = r sin θ. El <b>Jacobiano</b> de la transformación es r.</p><div class="f">∬<sub>D</sub> f(x,y) dA = ∫<sub>α</sub><sup>β</sup> ∫<sub>r₁(θ)</sub><sup>r₂(θ)</sup> f(r cos θ, r sin θ) · r dr dθ</div><p>El factor <b>r</b> es el área de un pequeño «rectángulo polar»: r dr dθ. Olvidarlo es el error más común.</p>`,
+ T:`<p>Sea E un sólido <b>tipo 1</b>: <i>E = {(x,y,z) : (x,y) ∈ D, u₁(x,y) ≤ z ≤ u₂(x,y)}</i>.</p><div class="f">∭<sub>E</sub> f dV = ∫<sub>a</sub><sup>b</sup> ∫<sub>g₁(x)</sub><sup>g₂(x)</sup> ∫<sub>u₁(x,y)</sub><sup>u₂(x,y)</sup> f(x,y,z) dz dy dx</div><p>Con f = 1 se obtiene el <b>volumen</b>. Con f = ρ(x,y,z) (densidad) se obtiene la <b>masa</b>, y de ahí los momentos y el centro de masa: x̄ = (1/m)∭ xρ dV.</p><p>En cilíndricas dV = r dz dr dθ y en esféricas dV = ρ² sin φ dρ dφ dθ (próximas versiones).</p>`};
+ $("th").innerHTML=(base[m]||EXT[m])+GEN[m]+COMMON+`<p style="font-size:12px;color:var(--mute)">Basado en el desarrollo estándar de Stewart, <i>Cálculo de varias variables</i>, cap. 15.</p>`}
+
+// Ajusta etiquetas y campos del formulario según el tipo de integral.
+function setMode(){
+ const m=$("mode").value,M=MODES[m];
+ $("Lf").textContent=M.lf;$("Lo").textContent=M.lo;$("Li").textContent=M.li;$("zbox").hidden=!TR(m);$("Lz").textContent=M.lz||"";
+}
+/* Flujo principal: lee la entrada, calcula, dibuja y muestra solución,
+   teoría y aplicaciones. Los errores se muestran en #err. */
+function run(){
+ $("err").textContent="";
+ try{
+  const m=$("mode").value;
+  const C={f:cp($("f").value),a:cp($("a").value),b:cp($("b").value),lo:cp($("lo").value),hi:cp($("hi").value)};
+  if(TR(m)){C.zlo=cp($("zlo").value);C.zhi=cp($("zhi").value)}
+  const v=compute(m,C);
+  $("T").textContent=MODES[m].t;
+  $("S").textContent=TR(m)?`Cálculo de ∭ ${$("f").value} dV (volumen si f = 1, masa si f es la densidad)`:`Volumen bajo z = ${$("f").value} sobre la región D`;
+  try{draw(m,C)}catch(e){$("err").textContent="No se pudieron dibujar las gráficas ("+e.message+"). Se muestran los resultados."}steps(m,C,v);theory(m);apps(m,C);
+ }catch(e){$("err").textContent="Revisa la entrada: "+e.message}}
+$("mode").onchange=()=>{setMode();};
+$("run").onclick=run;
+$("pr").onclick=()=>window.print();
+$("ex").onchange=()=>{const e=EX[$("ex").value];$("mode").value=e[1];setMode();
+ ["f","a","b","lo","hi","zlo","zhi"].forEach((k,i)=>{if(e[i+2]!==undefined)$(k).value=e[i+2]});run()};
+const COMMON=`<h3>Definición</h3><p>Si f está definida en una región cerrada y acotada D, se divide D en n piezas de área ΔAᵢ y se elige un punto (xᵢ*, yᵢ*) en cada una. La integral doble es el límite de las sumas de Riemann:</p><div class="f">∬<sub>D</sub> f dA = lím<sub>n→∞</sub> Σ f(xᵢ*, yᵢ*) ΔAᵢ</div><p>Para un sólido E se repite el proceso con volúmenes ΔVᵢ y se obtiene ∭<sub>E</sub> f dV. Si f es continua, el límite existe.</p><h3>Propiedades</h3><p>• Linealidad: ∬(f + g) = ∬f + ∬g y ∬ c·f = c·∬f.<br>• Aditividad: si D = D₁ ∪ D₂ sin traslape, ∬<sub>D</sub> = ∬<sub>D₁</sub> + ∬<sub>D₂</sub>.<br>• Monotonía: si f ≥ g en D, entonces ∬f ≥ ∬g.<br>• Área y volumen: ∬<sub>D</sub> 1 dA = A(D) y ∭<sub>E</sub> 1 dV = V(E).<br>• Valor promedio: f<sub>prom</sub> = (1/A(D)) ∬<sub>D</sub> f dA.<br>• Desigualdad: |∬f| ≤ ∬|f|.</p><h3>Aplicaciones</h3><p>Con densidad σ(x,y) en una lámina:</p><div class="f">m = ∬ σ dA &nbsp; x̄ = (1/m) ∬ x σ dA &nbsp; ȳ = (1/m) ∬ y σ dA</div><div class="f">Ix = ∬ y² σ dA &nbsp; Iy = ∬ x² σ dA &nbsp; I₀ = Ix + Iy</div><p>En un sólido con densidad ρ(x,y,z): m = ∭ ρ dV, x̄ = (1/m) ∭ x ρ dV, Ix = ∭ (y² + z²) ρ dV (igual para Iy e Iz).</p>`;
+const GEN={
+I:`<h3>Cómo resolverla</h3><p>1. Dibuja D. 2. Comprueba que cada recta vertical x = constante entra por una curva y = g₁(x) y sale por otra y = g₂(x). 3. Lee a y b sobre el eje x. 4. Integra respecto a y tratando x como constante; el resultado depende solo de x. 5. Integra ese resultado respecto a x entre a y b.</p><h3>Errores comunes</h3><p>• Poner variables en los límites de la integral exterior (deben ser constantes).<br>• Intercambiar g₁ y g₂: el resultado cambia de signo.<br>• No considerar el tipo II cuando la región o la función lo hacen más simple.</p><p><b>Ejemplo:</b> ∫₀¹ ∫₀ˣ (x² + y²) dy dx = ∫₀¹ (4x³/3) dx = 1/3.</p>`,
+II:`<h3>Cómo resolverla</h3><p>1. Dibuja D. 2. Comprueba que cada recta horizontal y = constante entra por x = h₁(y) y sale por x = h₂(y). 3. Lee c y d sobre el eje y. 4. Integra respecto a x tratando y como constante. 5. Integra el resultado respecto a y entre c y d.</p><h3>Cuándo cambiar el orden</h3><p>Algunas integrales no tienen antiderivada elemental en un orden (por ejemplo e<sup>y²</sup> dy) pero sí en el otro. Se dibuja D, se describe con el otro tipo y se reescriben los límites.</p><h3>Errores comunes</h3><p>• Dejar límites de x con la variable x.<br>• No redibujar la región al cambiar el orden.</p><p><b>Ejemplo:</b> ∫₀<sup>π</sup> ∫₀<sup>y</sup> x sen y dx dy = ∫₀<sup>π</sup> (y²/2) sen y dy = (π² − 4)/2.</p>`,
+P:`<h3>Cuándo usar polares</h3><p>Cuando D es un círculo, sector, anillo o cardioide, o cuando f contiene x² + y². Equivalencias útiles: x² + y² = r², y/x = tan θ.</p><h3>Cómo resolverla</h3><p>1. Sustituye x = r cos θ, y = r sen θ. 2. Describe D: θ recorre el ángulo y r va de la curva interior a la exterior. 3. Multiplica el integrando por r. 4. Integra primero en r y luego en θ.</p><h3>Errores comunes</h3><p>• Olvidar el factor r del Jacobiano.<br>• Usar θ de 0 a π en un círculo completo (es de 0 a 2π).<br>• Escribir r negativo.</p><p><b>Ejemplo:</b> ∬<sub>x²+y²≤1</sub> (x² + y²) dA = ∫₀<sup>2π</sup> ∫₀¹ r³ dr dθ = π/2.</p>`,
+T:`<h3>Cómo resolverla</h3><p>1. Dibuja E y su proyección D sobre el plano xy. 2. Identifica la superficie inferior y la superior: z va de u₁ a u₂. 3. Describe D con límites de y (funciones de x) y de x (constantes). 4. Integra en z, luego en y y al final en x.</p><h3>Errores comunes</h3><p>• Usar en un límite una variable que ya fue integrada.<br>• Confundir la proyección D con la frontera real del sólido.<br>• Invertir superficie inferior y superior.</p><p><b>Ejemplo:</b> el tetraedro x + y + z ≤ 1 en el primer octante: ∫₀¹ ∫₀<sup>1−x</sup> ∫₀<sup>1−x−y</sup> dz dy dx = 1/6.</p>`,
+C:`<h3>Cuándo usar cilíndricas</h3><p>Cuando el sólido tiene simetría alrededor del eje z (cilindros, conos, paraboloides). Equivalencia clave: x² + y² = r².</p><h3>Cómo resolverla</h3><p>1. Escribe las superficies en r y z (el cono z = √(x²+y²) pasa a z = r). 2. Proyecta E en el plano xy y descríbelo en polares (θ y r). 3. z va de la superficie inferior a la superior. 4. Multiplica por r e integra en z, r y θ.</p><h3>Errores comunes</h3><p>• Olvidar el factor r.<br>• Dejar x o y en los límites en lugar de r y θ.</p><p><b>Ejemplo:</b> volumen del cono entre z = r y z = 2: ∫₀<sup>2π</sup> ∫₀² ∫<sub>r</sub>² r dz dr dθ = 8π/3.</p>`,
+S:`<h3>Cuándo usar esféricas</h3><p>Para esferas, conos con vértice en el origen y sólidos limitados por esferas. Equivalencia clave: x² + y² + z² = ρ².</p><h3>Convención de ángulos</h3><p>ρ es la distancia al origen, φ es el ángulo medido desde el eje z positivo (0 a π) y θ es el ángulo en el plano xy (0 a 2π). Algunos libros intercambian los nombres de φ y θ; revisa el tuyo.</p><h3>Errores comunes</h3><p>• Olvidar el factor ρ² sen φ.<br>• Tomar φ de 0 a 2π (el máximo es π).<br>• Confundir φ con θ.</p><p><b>Ejemplo:</b> volumen de la esfera de radio 1: ∫₀<sup>2π</sup> ∫₀<sup>π</sup> ∫₀¹ ρ² sen φ dρ dφ dθ = 4π/3.</p>`};
+
+// Teoría de los modos C y S (los otros están en theory).
+const EXT={
+ C:`<p>En <b>cilíndricas</b>: x = r cos θ, y = r sin θ, z = z. Son ideales para sólidos con eje de simetría (cilindros, conos, paraboloides).</p><div class="f">∭<sub>E</sub> f dV = ∫<sub>α</sub><sup>β</sup> ∫<sub>r₁(θ)</sub><sup>r₂(θ)</sup> ∫<sub>u₁(r,θ)</sub><sup>u₂(r,θ)</sup> f(r cos θ, r sin θ, z) · r dz dr dθ</div><p>El Jacobiano es r. Es la integral polar con una altura z añadida.</p>`,
+ S:`<p>En <b>esféricas</b>: x = ρ sin φ cos θ, y = ρ sin φ sin θ, z = ρ cos φ, con ρ ≥ 0, 0 ≤ φ ≤ π, 0 ≤ θ ≤ 2π.</p><div class="f">∭<sub>E</sub> f dV = ∫∫∫ f(ρ sin φ cos θ, ρ sin φ sin θ, ρ cos φ) · ρ² sin φ dρ dφ dθ</div><p>El Jacobiano es ρ² sin φ. Úsala para esferas, conos y sólidos limitados por esferas. Escribe las variables como <code>rho</code>, <code>phi</code> y <code>theta</code> en los límites; la función f se escribe en x, y, z.</p>`};
+
+/* Igual que surfaces, pero para esféricas: dibuja las superficies
+   ρ = inferior y ρ = superior; poly es el dominio en (θ, φ). */
+function surfS(C,N=40,Mv=24){
+ const s={pi:Math.PI},a=ev(C.a,s),b=ev(C.b,s),R={X:[],Y:[],Z:[],X2:[],Y2:[],Z2:[]},TH=[],PH=[];
+ const P=(r,p,t)=>[r*Math.sin(p)*Math.cos(t),r*Math.sin(p)*Math.sin(t),r*Math.cos(p)];
+ for(let j=0;j<=Mv;j++){const A=[[],[],[],[],[],[],[],[]];
+  for(let i=0;i<=N;i++){const t=a+(b-a)*i/N;s.theta=t;const lo=ev(C.lo,s),hi=ev(C.hi,s),p=lo+(hi-lo)*j/Mv;s.phi=p;
+   const p1=P(ev(C.zlo,s),p,t),p2=P(ev(C.zhi,s),p,t);
+   A[0].push(p1[0]);A[1].push(p1[1]);A[2].push(p1[2]);A[3].push(p2[0]);A[4].push(p2[1]);A[5].push(p2[2]);A[6].push(t);A[7].push(p)}
+  R.X.push(A[0]);R.Y.push(A[1]);R.Z.push(A[2]);R.X2.push(A[3]);R.Y2.push(A[4]);R.Z2.push(A[5]);TH.push(A[6]);PH.push(A[7])}
+ const rg=n=>[...Array(n+1).keys()];
+ const e=[...rg(N).map(i=>[i,0]),...rg(Mv).map(j=>[N,j]),...rg(N).reverse().map(i=>[i,Mv]),...rg(Mv).reverse().map(j=>[0,j])];
+ R.poly=e.map(([i,j])=>[TH[j][i],PH[j][i]]);return R}
+
+/* Solución paso a paso: sustituye al sistema de coordenadas, aplica el
+   Jacobiano e integra con Nerdamer nivel por nivel. Si el resultado
+   simbólico falla o no coincide con el numérico v, avisa y muestra solo v. */
+function steps(m,C,v){
+ const M=MODES[m],I={f:$("f").value,a:$("a").value,b:$("b").value,lo:$("lo").value,hi:$("hi").value,zlo:$("zlo").value,zhi:$("zhi").value};
+ let h="";const row=t=>h+=`<div>${t}</div>`;
+ const lv=TR(m)?[[M.zv,I.zlo,I.zhi],[M.iv,I.lo,I.hi],[M.ov,I.a,I.b]]:[[M.iv,I.lo,I.hi],[M.ov,I.a,I.b]];
+ const RR={P:{x:"(r*cos(theta))",y:"(r*sin(theta))"},C:{x:"(r*cos(theta))",y:"(r*sin(theta))"},S:{x:"(rho*sin(phi)*cos(theta))",y:"(rho*sin(phi)*sin(theta))",z:"(rho*cos(phi))"}}[m];
+ let f=I.f;if(RR)for(const k in RR)f=f.replace(new RegExp("\\b"+k+"\\b","g"),RR[k]);
+ const J={P:"r",C:"r",S:"rho^2*sin(phi)"}[m];
+ let cur=J?`(${f})*${J}`:f;
+ row(`<b>Planteamiento.</b> <code>${lv.slice().reverse().map(l=>`∫ ${l[0]}: ${l[1]}→${l[2]}`).join("  ")}  de  ${I.f}</code>`);
+ if(J)row(`<b>Jacobiano.</b> Se multiplica por <code>${J}</code> y se sustituye x, y, z por sus expresiones en las nuevas variables.`);
+ let ok=typeof nerdamer!=="undefined";
+ if(ok)try{
+  lv.forEach((l,i)=>{const r=nerdamer(`defint(${cur},${l[1]},${l[2]},${l[0]})`).toString();
+   row(`<b>Paso ${i+1}: integrar respecto a ${l[0]}</b> (de ${l[1]} a ${l[2]})<br>∫ <code>${cur}</code> d${l[0]}<br>= <code>${r}</code>`);cur=r});
+  const sv=parseFloat(nerdamer(cur).evaluate().text("decimals"));
+  if(!isFinite(sv)||Math.abs(sv-v)>1e-5*Math.max(1,Math.abs(v)))throw new Error("no coincide");
+ }catch(e){ok=false;h=h.split("<div><b>Paso")[0];row(`<b>Desarrollo simbólico no disponible</b> para esta expresión; el resultado se obtuvo por cálculo numérico.`)}
+ const n=nice(v);
+ row(`<b>Resultado.</b> <code>${n?n+" ≈ ":""}${v.toFixed(8)}</code>`);
+ $("steps").innerHTML=h;$("res").textContent=(n?n+" ≈ ":"")+v.toFixed(6)}
+
+/* Aplicaciones con densidad: masa, centro de masa y momentos de inercia.
+   Reutiliza compute() cambiando el integrando. Marca el centro en rojo. */
+function apps(m,C){
+ const d=$("dens").value||"1",T=TR(m),ig=e=>compute(m,{...C,f:cp(e)}),W=e=>`(${e})*(${d})`;
+ const fm=x=>{const n=nice(x);return (n?n+" ≈ ":"")+x.toFixed(6)},f6=x=>x.toFixed(5);
+ const A=ig("1"),mass=ig(W("1"));
+ const ok=Math.abs(mass)>1e-12;
+ let cx=NaN,cy=NaN,cz=NaN;
+ if(ok){cx=ig(W("x"))/mass;cy=ig(W("y"))/mass;if(T)cz=ig(W("z"))/mass}
+ const cm=!ok?"no definido (masa 0)":T?`(${f6(cx)}, ${f6(cy)}, ${f6(cz)})`:`(${f6(cx)}, ${f6(cy)})`;
+ let R;
+ if(T){const a=ig(W("y^2+z^2")),b=ig(W("x^2+z^2")),c=ig(W("x^2+y^2"));
+  R=[["Volumen V = ∭ dV",fm(A)],["Masa m = ∭ ρ dV",fm(mass)],["Centro de masa (x̄, ȳ, z̄)",cm],["Momento de inercia Ix = ∭ (y²+z²) ρ dV",fm(a)],["Momento de inercia Iy = ∭ (x²+z²) ρ dV",fm(b)],["Momento de inercia Iz = ∭ (x²+y²) ρ dV",fm(c)]]}
+ else{const a=ig(W("y^2")),b=ig(W("x^2"));
+  R=[["Área A = ∬ dA",fm(A)],["Masa m = ∬ σ dA",fm(mass)],["Centro de masa (x̄, ȳ)",cm],["Ix = ∬ y² σ dA",fm(a)],["Iy = ∬ x² σ dA",fm(b)],["I₀ = Ix + Iy",fm(a+b)]]}
+ $("apps").innerHTML=R.map(r=>`<div><b>${r[0]}</b><br><code>${r[1]}</code></div>`).join("");
+ if(ok)setTimeout(()=>{try{
+  Plotly.addTraces("p3",{type:"scatter3d",mode:"markers",x:[cx],y:[cy],z:[T?cz:0],marker:{size:6,color:"#d62728"},hoverinfo:"x+y+z"});
+  if(m!=="S")Plotly.addTraces("p2",{type:"scatter",mode:"markers",x:[cx],y:[cy],marker:{size:11,color:"#d62728",symbol:"x"},hoverinfo:"x+y"});
+ }catch(e){}},400)}
+$("ap").onclick=run;
+
+setMode();run();
+</script>
+</body>
+</html>
